@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SATB Hymn Editor V5</title>
+  <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
+
+  <style>
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      margin: 0;
+      background: #f3f3f3;
+      color: #111;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: #fff;
+      border-right: 1px solid #ccc;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .sheet-wrap {
+      padding: 24px;
+      overflow: auto;
+    }
+
+    .sheet {
+      width: 850px;
+      min-height: 1100px;
+      margin: 0 auto;
+      background: white;
+      border: 1px solid #222;
+      box-shadow: 0 2px 12px rgba(0,0,0,.18);
+      padding: 34px 38px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 25px;
+      margin: 0 0 4px;
+      letter-spacing: .5px;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-top: 14px;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      margin-top: 5px;
+      font-size: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid #999;
+      background: #f7f7f7;
+      border-radius: 6px;
+    }
+
+    button.primary {
+      background: #1f5b99;
+      color: white;
+      border-color: #1f5b99;
+      font-weight: bold;
+    }
+
+    button.danger {
+      background: #f8dddd;
+      border-color: #c77;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #666;
+      line-height: 1.35;
+      margin-top: 8px;
+    }
+
+    #notation {
+      width: 100%;
+      min-height: 760px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      margin-top: 18px;
+    }
+
+    .note-list {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      max-height: 180px;
+      overflow: auto;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      padding: 8px;
+      white-space: pre-wrap;
+    }
+
+    .voice-tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: #eee;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+
+    .drag-note {
+      width: 78px;
+      height: 52px;
+      border: 2px dashed #1f5b99;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      margin-top: 10px;
+      background: #f0f7ff;
+      color: #123;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .drag-note:active {
+      cursor: grabbing;
+    }
+
+    .drop-help {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #555;
+      background: #fff8dc;
+      border: 1px solid #e0d08a;
+      border-radius: 6px;
+      padding: 8px;
+      margin-top: 8px;
+    }
+
+    .drop-active {
+      outline: 3px solid #1f5b99;
+      outline-offset: 4px;
+    }
+
+    @media print {
+      body { background: white; }
+      .sidebar { display: none; }
+      .app { display: block; }
+      .sheet-wrap { padding: 0; }
+      .sheet {
+        width: auto;
+        min-height: auto;
+        box-shadow: none;
+        border: none;
+        padding: 0.25in;
+      }
+      @page {
+        size: 5.5in 8.5in;
+        margin: 0.25in;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h2>🎼 SATB Hymn Editor V5</h2>
+    <p class="hint">
+      Four-part hymn foundation: Soprano/Alto on treble staff, Tenor/Bass on bass staff.
+      Measures now use strict beat-slot counting. 6/8 = six eighth-note slots.
+    </p>
+
+    <label>Title</label>
+    <input id="title" value="New SATB Hymn Arrangement" oninput="renderScore()" />
+
+    <label>Credits / tune / arranger</label>
+    <input id="subtitle" value="Arr. [Name]" oninput="renderScore()" />
+
+    <div class="row">
+      <div>
+        <label>Key</label>
+        <select id="key" onchange="renderScore()">
+          <option>C</option>
+          <option>G</option>
+          <option>D</option>
+          <option>A</option>
+          <option>E</option>
+          <option>F</option>
+          <option selected>Bb</option>
+          <option>Eb</option>
+          <option>Ab</option>
+        </select>
+      </div>
+      <div>
+        <label>Time</label>
+        <select id="time" onchange="renderScore()">
+          <option selected>6/8</option>
+          <option>4/4</option>
+          <option>3/4</option>
+          <option>2/4</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Voice</label>
+    <select id="voice" onchange="populatePitchDropdown(); renderVoiceHint();">
+      <option value="soprano">Soprano - treble, stems up</option>
+      <option value="alto">Alto - treble, stems down</option>
+      <option value="tenor">Tenor - bass, stems up</option>
+      <option value="bass">Bass - bass, stems down</option>
+    </select>
+    <div id="voiceHint" class="voice-tag"></div>
+
+    <div class="row">
+      <div>
+        <label>Pitch</label>
+        <select id="pitch"></select>
+      </div>
+      <div>
+        <label>Duration</label>
+        <select id="duration">
+          <option value="8" selected>Eighth = 1 slot</option>
+          <option value="q">Quarter = 2 slots</option>
+          <option value="qd">Dotted quarter = 3 slots</option>
+          <option value="h">Half = 4 slots</option>
+          <option value="hd">Dotted half = 6 slots</option>
+          <option value="w">Whole = 8 slots</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Lyric syllable</label>
+    <input id="lyric" placeholder="A- / maz- / ing" />
+
+    <label>Drag note onto staff</label>
+    <div id="dragNote" class="drag-note" draggable="true" title="Drag this note onto the staff">♩</div>
+    <div class="drop-help">
+      Pick the voice and duration first. Then drag this note onto the treble or bass staff.
+      The vertical drop position chooses the pitch.
+    </div>
+
+    <button class="primary" onclick="addNote()">Or add selected pitch from dropdown</button>
+
+    <div class="row">
+      <button onclick="undoNote()">Undo selected voice</button>
+      <button class="danger" onclick="clearSelectedVoice()">Clear selected voice</button>
+    </div>
+
+    <label>Hymn text / verses</label>
+    <textarea id="verses" rows="6" oninput="renderScore()">1. Type verse one here
+2. Type verse two here
+3. Type verse three here</textarea>
+
+    <label>Copyright footer</label>
+    <textarea id="copyright" rows="3" oninput="renderScore()">Arrangement © 2026 [Arranger Name]. All rights reserved.</textarea>
+
+    <button onclick="saveProject()">Download project JSON</button>
+    <label>Open saved project JSON</label>
+    <input type="file" id="fileInput" accept=".json" onchange="loadProject(event)" />
+
+    <button onclick="window.print()">Print / Save as PDF</button>
+
+    <label>Measure status</label>
+    <div id="measureStatus" class="note-list"></div>
+
+    <label>Current SATB notes</label>
+    <div id="noteList" class="note-list"></div>
+  </aside>
+
+  <main class="sheet-wrap">
+    <section class="sheet">
+      <h1 id="sheetTitle">New SATB Hymn Arrangement</h1>
+      <div id="sheetSubtitle" class="subtitle">Arr. [Name]</div>
+      <div id="notation" ondragover="allowDrop(event)" ondragenter="dropEnter(event)" ondragleave="dropLeave(event)" ondrop="dropNote(event)"></div>
+      <div id="verseBlock" class="hint"></div>
+      <div id="sheetFooter" class="footer"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const VF = Vex.Flow;
+
+  const pitchChoices = {
+    soprano: ["c/4","d/4","e/4","f/4","g/4","a/4","b/4","c/5","d/5","e/5","f/5","g/5"],
+    alto:    ["g/3","a/3","b/3","c/4","d/4","e/4","f/4","g/4","a/4","b/4","c/5"],
+    tenor:   ["c/3","d/3","e/3","f/3","g/3","a/3","b/3","c/4","d/4","e/4"],
+    bass:    ["e/2","f/2","g/2","a/2","b/2","c/3","d/3","e/3","f/3","g/3","a/3"]
+  };
+
+  const project = {
+    soprano: [],
+    alto: [],
+    tenor: [],
+    bass: []
+  };
+
+  function timeCapacityInEighths() {
+    const time = document.getElementById("time").value;
+    const map = {
+      "6/8": 6,
+      "4/4": 8,
+      "3/4": 6,
+      "2/4": 4
+    };
+    return map[time] || 8;
+  }
+
+  function durationToEighths(duration) {
+    const map = {
+      "8": 1,
+      "q": 2,
+      "qd": 3,
+      "h": 4,
+      "hd": 6,
+      "w": 8
+    };
+    return map[duration] || 1;
+  }
+
+  function baseDuration(duration) {
+    if (duration === "qd") return "q";
+    if (duration === "hd") return "h";
+    return duration;
+  }
+
+  function isDotted(duration) {
+    return duration === "qd" || duration === "hd";
+  }
+
+  function restForOneSlot(clef, stemDirection) {
+    const pitch = clef === "treble" ? "b/4" : "d/3";
+    return new VF.StaveNote({
+      clef,
+      keys: [pitch],
+      duration: "8r",
+      stem_direction: stemDirection
+    });
+  }
+
+  function chunkVoiceIntoMeasures(notes) {
+    const capacity = timeCapacityInEighths();
+    const measures = [];
+    let current = [];
+    let used = 0;
+
+    notes.forEach(n => {
+      const beats = durationToEighths(n.duration);
+      if (used + beats > capacity && current.length) {
+        measures.push(current);
+        current = [];
+        used = 0;
+      }
+      current.push(n);
+      used += beats;
+      if (used >= capacity) {
+        measures.push(current);
+        current = [];
+        used = 0;
+      }
+    });
+
+    if (current.length) measures.push(current);
+    return measures.length ? measures : [[]];
+  }
+
+  function populatePitchDropdown() {
+    const voice = document.getElementById("voice").value;
+    const pitchSel = document.getElementById("pitch");
+    pitchSel.innerHTML = "";
+
+    pitchChoices[voice].forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p.replace("/", "").toUpperCase();
+      pitchSel.appendChild(opt);
+    });
+  }
+
+  function renderVoiceHint() {
+    const voice = document.getElementById("voice").value;
+    const hint = document.getElementById("voiceHint");
+    const labels = {
+      soprano: "Treble staff · stems up",
+      alto: "Treble staff · stems down",
+      tenor: "Bass staff · stems up",
+      bass: "Bass staff · stems down"
+    };
+    hint.textContent = labels[voice];
+    updateDragNoteSymbol();
+  }
+
+  function updateDragNoteSymbol() {
+    const duration = document.getElementById("duration").value;
+    const dragNote = document.getElementById("dragNote");
+    if (!dragNote) return;
+
+    const symbols = {
+      "8": "♪",
+      "q": "♩",
+      "qd": "♩.",
+      "h": "𝅗𝅥",
+      "hd": "𝅗𝅥.",
+      "w": "𝅝"
+    };
+    dragNote.textContent = symbols[duration] || "♩";
+  }
+
+  function voiceClef(voice) {
+    return (voice === "soprano" || voice === "alto") ? "treble" : "bass";
+  }
+
+  function voiceStemDirection(voice) {
+    return (voice === "soprano" || voice === "tenor")
+      ? VF.Stem.UP
+      : VF.Stem.DOWN;
+  }
+
+  function makeVoiceNote(n, voice) {
+    const clef = voiceClef(voice);
+    const note = new VF.StaveNote({
+      clef,
+      keys: [n.pitch],
+      duration: baseDuration(n.duration),
+      stem_direction: voiceStemDirection(voice)
+    });
+
+    if (isDotted(n.duration)) {
+      note.addDotToAll();
+    }
+
+    if (n.lyric && voice === "soprano") {
+      note.addModifier(new VF.Annotation(n.lyric)
+        .setFont("Times", 11)
+        .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM));
+    }
+
+    return note;
+  }
+
+  function notesWithRests(notes, voice) {
+    const capacity = timeCapacityInEighths();
+    let used = 0;
+    const output = [];
+
+    notes.forEach(n => {
+      used += durationToEighths(n.duration);
+      output.push(makeVoiceNote(n, voice));
+    });
+
+    let remaining = Math.max(0, capacity - used);
+
+    // Important: use visible eighth rests for each remaining slot.
+    // This makes 6/8 visibly show six total eighth-note slots while we test measure math.
+    while (remaining > 0) {
+      output.push(restForOneSlot(voiceClef(voice), voiceStemDirection(voice)));
+      remaining -= 1;
+    }
+
+    return output;
+  }
+
+  function drawVoice(ctx, stave, notes, voice) {
+    if (!notes.length) return;
+    try {
+      VF.Formatter.FormatAndDraw(ctx, stave, notes);
+    } catch (e) {
+      console.warn("Voice render warning:", voice, e);
+    }
+  }
+
+  function renderMeasure(ctx, x, y, width, measureIndex, showClefs, showSig) {
+    const key = document.getElementById("key").value;
+    const time = document.getElementById("time").value;
+
+    const trebleStave = new VF.Stave(x, y, width);
+    const bassStave = new VF.Stave(x, y + 92, width);
+
+    if (showClefs) {
+      trebleStave.addClef("treble");
+      bassStave.addClef("bass");
+    }
+
+    if (showSig) {
+      trebleStave.addKeySignature(key).addTimeSignature(time);
+      bassStave.addKeySignature(key).addTimeSignature(time);
+    }
+
+    trebleStave.setContext(ctx).draw();
+    bassStave.setContext(ctx).draw();
+
+    new VF.StaveConnector(trebleStave, bassStave)
+      .setType(VF.StaveConnector.type.BRACE)
+      .setContext(ctx)
+      .draw();
+
+    new VF.StaveConnector(trebleStave, bassStave)
+      .setType(VF.StaveConnector.type.SINGLE_LEFT)
+      .setContext(ctx)
+      .draw();
+
+    new VF.StaveConnector(trebleStave, bassStave)
+      .setType(VF.StaveConnector.type.SINGLE_RIGHT)
+      .setContext(ctx)
+      .draw();
+
+    const sMeasures = chunkVoiceIntoMeasures(project.soprano);
+    const aMeasures = chunkVoiceIntoMeasures(project.alto);
+    const tMeasures = chunkVoiceIntoMeasures(project.tenor);
+    const bMeasures = chunkVoiceIntoMeasures(project.bass);
+
+    const sNotes = notesWithRests(sMeasures[measureIndex] || [], "soprano");
+    const aNotes = notesWithRests(aMeasures[measureIndex] || [], "alto");
+    const tNotes = notesWithRests(tMeasures[measureIndex] || [], "tenor");
+    const bNotes = notesWithRests(bMeasures[measureIndex] || [], "bass");
+
+    drawVoice(ctx, trebleStave, sNotes, "soprano");
+    drawVoice(ctx, trebleStave, aNotes, "alto");
+    drawVoice(ctx, bassStave, tNotes, "tenor");
+    drawVoice(ctx, bassStave, bNotes, "bass");
+  }
+
+  function measureCount() {
+    return Math.max(
+      chunkVoiceIntoMeasures(project.soprano).length,
+      chunkVoiceIntoMeasures(project.alto).length,
+      chunkVoiceIntoMeasures(project.tenor).length,
+      chunkVoiceIntoMeasures(project.bass).length,
+      1
+    );
+  }
+
+  function renderScore() {
+    document.getElementById("sheetTitle").textContent = document.getElementById("title").value;
+    document.getElementById("sheetSubtitle").textContent = document.getElementById("subtitle").value;
+    document.getElementById("sheetFooter").textContent = document.getElementById("copyright").value;
+
+    document.getElementById("verseBlock").innerHTML = document.getElementById("verses").value
+      .split("\n")
+      .map(v => `<div>${escapeHtml(v)}</div>`)
+      .join("");
+
+    const notationDiv = document.getElementById("notation");
+    notationDiv.innerHTML = "";
+
+    const renderer = new VF.Renderer(notationDiv, VF.Renderer.Backends.SVG);
+    renderer.resize(770, 760);
+    const ctx = renderer.getContext();
+
+    const totalMeasures = measureCount();
+    let y = 10;
+    let mIndex = 0;
+
+    for (let system = 0; system < 4; system++) {
+      let x = 10;
+
+      for (let m = 0; m < 2; m++) {
+        if (mIndex >= totalMeasures && mIndex > 0) break;
+        const width = m === 0 ? 390 : 340;
+        renderMeasure(ctx, x, y, width, mIndex, m === 0, m === 0 && system === 0);
+        x += width;
+        mIndex++;
+      }
+
+      y += 175;
+    }
+
+    refreshNoteList();
+    refreshMeasureStatus();
+  }
+
+  function currentMeasureUsedSlots(voice) {
+    const capacity = timeCapacityInEighths();
+    let used = 0;
+
+    project[voice].forEach(n => {
+      const value = durationToEighths(n.duration);
+      if (used + value > capacity) {
+        used = value;
+      } else if (used + value === capacity) {
+        used = 0;
+      } else {
+        used += value;
+      }
+    });
+
+    return used;
+  }
+
+  function addNote() {
+    const voice = document.getElementById("voice").value;
+    const pitch = document.getElementById("pitch").value;
+    const duration = document.getElementById("duration").value;
+    const lyric = document.getElementById("lyric").value.trim();
+
+    const capacity = timeCapacityInEighths();
+    const used = currentMeasureUsedSlots(voice);
+    const noteSlots = durationToEighths(duration);
+
+    if (noteSlots > capacity) {
+      alert(`That note value is too long for ${document.getElementById("time").value}.`);
+      return;
+    }
+
+    if (used + noteSlots > capacity) {
+      const startNew = confirm(`This note would overfill the current measure. Start a new measure for ${voice}?`);
+      if (!startNew) return;
+    }
+
+    project[voice].push({ pitch, duration, lyric });
+    document.getElementById("lyric").value = "";
+    renderScore();
+  }
+
+  function undoNote() {
+    const voice = document.getElementById("voice").value;
+    project[voice].pop();
+    renderScore();
+  }
+
+  function clearSelectedVoice() {
+    const voice = document.getElementById("voice").value;
+    if (confirm(`Clear all ${voice} notes?`)) {
+      project[voice] = [];
+      renderScore();
+    }
+  }
+
+  function refreshMeasureStatus() {
+    const capacity = timeCapacityInEighths();
+    const lines = [];
+    lines.push(`${document.getElementById("time").value}: ${capacity} eighth-note slots per measure`);
+    lines.push("");
+
+    ["soprano", "alto", "tenor", "bass"].forEach(v => {
+      const measures = chunkVoiceIntoMeasures(project[v]);
+      const summary = measures.map((measure, idx) => {
+        const used = measure.reduce((sum, n) => sum + durationToEighths(n.duration), 0);
+        return `m.${idx + 1} ${used}/${capacity}`;
+      }).join(" | ");
+      lines.push(`${v.toUpperCase()}: ${summary}`);
+    });
+
+    document.getElementById("measureStatus").textContent = lines.join("\n");
+  }
+
+  function refreshNoteList() {
+    const lines = [];
+    ["soprano", "alto", "tenor", "bass"].forEach(v => {
+      lines.push(v.toUpperCase() + ":");
+      project[v].forEach((n, i) => lines.push(`${i + 1}. ${n.pitch} ${n.duration} ${durationToEighths(n.duration)}slot ${n.lyric || ""}`));
+      lines.push("");
+    });
+    document.getElementById("noteList").textContent = lines.join("\n");
+  }
+
+  function saveProject() {
+    const data = {
+      title: document.getElementById("title").value,
+      subtitle: document.getElementById("subtitle").value,
+      key: document.getElementById("key").value,
+      time: document.getElementById("time").value,
+      verses: document.getElementById("verses").value,
+      copyright: document.getElementById("copyright").value,
+      project
+    };
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = safeFilename(data.title) + ".json";
+    a.click();
+  }
+
+  function loadProject(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      const data = JSON.parse(e.target.result);
+      document.getElementById("title").value = data.title || "";
+      document.getElementById("subtitle").value = data.subtitle || "";
+      document.getElementById("key").value = data.key || "C";
+      document.getElementById("time").value = data.time || "4/4";
+      document.getElementById("verses").value = data.verses || "";
+      document.getElementById("copyright").value = data.copyright || "";
+
+      const loaded = data.project || {};
+      project.soprano = loaded.soprano || [];
+      project.alto = loaded.alto || [];
+      project.tenor = loaded.tenor || [];
+      project.bass = loaded.bass || [];
+
+      renderScore();
+    };
+    reader.readAsText(file);
+  }
+
+
+  function allowDrop(event) {
+    event.preventDefault();
+  }
+
+  function dropEnter(event) {
+    event.preventDefault();
+    document.getElementById("notation").classList.add("drop-active");
+  }
+
+  function dropLeave(event) {
+    document.getElementById("notation").classList.remove("drop-active");
+  }
+
+  function dropNote(event) {
+    event.preventDefault();
+    document.getElementById("notation").classList.remove("drop-active");
+
+    const voice = document.getElementById("voice").value;
+    const duration = document.getElementById("duration").value;
+    const lyric = document.getElementById("lyric").value.trim();
+
+    const notation = document.getElementById("notation");
+    const rect = notation.getBoundingClientRect();
+    const localY = event.clientY - rect.top;
+
+    const pitch = pitchFromDropY(localY, voice);
+
+    if (!pitch) {
+      alert("Drop the note onto the matching staff for the selected voice.");
+      return;
+    }
+
+    const capacity = timeCapacityInEighths();
+    const used = currentMeasureUsedSlots(voice);
+    const noteSlots = durationToEighths(duration);
+
+    if (noteSlots > capacity) {
+      alert(`That note value is too long for ${document.getElementById("time").value}.`);
+      return;
+    }
+
+    if (used + noteSlots > capacity) {
+      const startNew = confirm(`This note would overfill the current measure. Start a new measure for ${voice}?`);
+      if (!startNew) return;
+    }
+
+    project[voice].push({ pitch, duration, lyric });
+    document.getElementById("lyric").value = "";
+    renderScore();
+  }
+
+  function pitchFromDropY(localY, voice) {
+    // These match the VexFlow system positions used in renderScore/renderMeasure.
+    // Each system is 175 px high. Treble staff starts near systemY + 10.
+    // Bass staff starts near systemY + 102.
+    const systemHeight = 175;
+    const systemIndex = Math.floor(localY / systemHeight);
+    const yInSystem = localY - (systemIndex * systemHeight);
+
+    const isTrebleVoice = voice === "soprano" || voice === "alto";
+    const targetStaffY = isTrebleVoice ? 10 : 102;
+    const staffTop = targetStaffY;
+    const staffBottom = targetStaffY + 50;
+
+    // Allow a little space above and below the staff for ledger-ish notes.
+    if (yInSystem < staffTop - 35 || yInSystem > staffBottom + 35) {
+      return null;
+    }
+
+    const pitchList = pitchChoices[voice];
+
+    // Top of pitch list is visually highest pitch.
+    const relative = yInSystem - (staffTop - 30);
+    const index = Math.round(relative / 8);
+    const reversedIndex = Math.max(0, Math.min(pitchList.length - 1, index));
+
+    // pitchChoices are low-to-high, but y is high-to-low.
+    return pitchList[pitchList.length - 1 - reversedIndex];
+  }
+
+  function safeFilename(name) {
+    return (name || "hymn")
+      .replace(/[^a-z0-9_\- ]/gi, "")
+      .trim()
+      .replace(/\s+/g, "_");
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, function(m) {
+      return ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[m];
+    });
+  }
+
+  document.getElementById("duration").addEventListener("change", updateDragNoteSymbol);
+
+  const dragNote = document.getElementById("dragNote");
+  if (dragNote) {
+    dragNote.addEventListener("dragstart", event => {
+      event.dataTransfer.setData("text/plain", "new-note");
+      event.dataTransfer.effectAllowed = "copy";
+    });
+  }
+
+  populatePitchDropdown();
+  renderVoiceHint();
+  updateDragNoteSymbol();
+  renderScore();
+</script>
+</body>
+</html>
